@@ -46,10 +46,10 @@ TEXT ·xaeslARM64(SB), NOSPLIT, $0-72
 
 // updateEncARM64 performs ARM64-optimized encryption update
 // func updateEncARM64(h *HiAE, mi, ci []byte)
-TEXT ·updateEncARM64(SB), NOSPLIT, $0-72
+TEXT ·updateEncARM64(SB), NOSPLIT, $0-56
 	MOVD	h+0(FP), R0            // R0 = HiAE struct pointer
-	MOVD	mi_base+24(FP), R1     // R1 = mi pointer
-	MOVD	ci_base+48(FP), R2     // R2 = ci pointer
+	MOVD	mi_base+8(FP), R1      // R1 = mi pointer
+	MOVD	ci_base+32(FP), R2     // R2 = ci pointer
 	
 	// Load current offset - offset field is at end of state array
 	MOVD	256(R0), R3            // R3 = h.offset (offset is at byte 256 in struct)
@@ -91,8 +91,9 @@ TEXT ·updateEncARM64(SB), NOSPLIT, $0-72
 	AESMC	V0.B16, V0.B16         // V0 = AESL(S0 ^ S1)
 	VEOR	V5.B16, V0.B16, V0.B16 // V0 = t = AESL(S0 ^ S1) ^ mi
 	
-	// ci = t ^ S9
-	VEOR	V3.B16, V0.B16, V6.B16 // V6 = ci = t ^ S9
+	// ci = t ^ Rotl40(S9)
+	VEXT	$11, V3.B16, V3.B16, V3.B16
+	VEOR	V3.B16, V0.B16, V6.B16 // V6 = ci = t ^ Rotl40(S9)
 	VST1	[V6.B16], (R2)         // Store ci
 	
 	// S0 = AESL(S13) ^ t
@@ -121,10 +122,10 @@ TEXT ·updateEncARM64(SB), NOSPLIT, $0-72
 
 // updateDecARM64 performs ARM64-optimized decryption update
 // func updateDecARM64(h *HiAE, ci, mi []byte)
-TEXT ·updateDecARM64(SB), NOSPLIT, $0-72
+TEXT ·updateDecARM64(SB), NOSPLIT, $0-56
 	MOVD	h+0(FP), R0            // R0 = HiAE struct pointer
-	MOVD	ci_base+24(FP), R1     // R1 = ci pointer
-	MOVD	mi_base+48(FP), R2     // R2 = mi pointer
+	MOVD	ci_base+8(FP), R1      // R1 = ci pointer
+	MOVD	mi_base+32(FP), R2     // R2 = mi pointer
 	
 	// Load current offset
 	MOVD	256(R0), R3            // R3 = h.offset
@@ -160,8 +161,9 @@ TEXT ·updateDecARM64(SB), NOSPLIT, $0-72
 	VLD1	(R8), [V4.B16]         // V4 = S13
 	VLD1	(R1), [V5.B16]         // V5 = ci
 	
-	// t = ci ^ S9
-	VEOR	V3.B16, V5.B16, V6.B16 // V6 = t = ci ^ S9
+	// t = ci ^ Rotl40(S9)
+	VEXT	$11, V3.B16, V3.B16, V3.B16
+	VEOR	V3.B16, V5.B16, V6.B16 // V6 = t = ci ^ Rotl40(S9)
 	
 	// mi = AESL(S0 ^ S1) ^ t using fused operation
 	AESE	V1.B16, V0.B16         // V0 = AESE(S0, S1) = SubBytes(ShiftRows(S0 ^ S1))
@@ -225,8 +227,9 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESMC	V0.B16, V0.B16          // V0 = AESL(S0 ^ S1) complete
 	VEOR	V5.B16, V0.B16, V0.B16  // V0 = t = AESL(S0 ^ S1) ^ mi
 	
-	// ci = t ^ S9, store result
-	VEOR	V3.B16, V0.B16, V16.B16 // V16 = ci = t ^ S9
+	// ci = t ^ Rotl40(S9), store result
+	VEXT	$11, V3.B16, V3.B16, V3.B16
+	VEOR	V3.B16, V0.B16, V16.B16 // V16 = ci = t ^ Rotl40(S9)
 	VST1.P	[V16.B16], 16(R2)       // Store ci[0], R2 += 16
 	
 	// S0 = AESL(S13) ^ t
@@ -267,6 +270,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -295,6 +299,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -323,6 +328,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -351,6 +357,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -379,6 +386,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -407,6 +415,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -435,6 +444,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -463,6 +473,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -491,6 +502,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -519,6 +531,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -547,6 +560,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -575,6 +589,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -603,6 +618,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -631,6 +647,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -660,6 +677,7 @@ TEXT ·batchEncryptARM64(SB), NOSPLIT, $0-24
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
 	VEOR	V5.B16, V0.B16, V0.B16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V0.B16, V16.B16
 	VST1.P	[V16.B16], 16(R2)
 	VEOR	V6.B16, V6.B16, V6.B16
@@ -711,8 +729,9 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	// Load ciphertext block 0
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[0], R1 += 16
 	
-	// t = ci ^ S9
-	VEOR	V3.B16, V5.B16, V6.B16  // V6 = t = ci ^ S9
+	// t = ci ^ Rotl40(S9)
+	VEXT	$11, V3.B16, V3.B16, V3.B16
+	VEOR	V3.B16, V5.B16, V6.B16  // V6 = t = ci ^ Rotl40(S9)
 	
 	// mi = AESL(S0 ^ S1) ^ t
 	AESE	V1.B16, V0.B16          // V0 = AESL(S0 ^ S1) part 1
@@ -751,6 +770,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[1], R1 += 16
 	
 	// Apply same pattern as block 0...
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -779,6 +799,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$64, R6, R7             // R7 = &state[15]
 	VLD1	(R7), [V4.B16]          // V4 = S15
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[2], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -807,6 +828,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$0, R0, R7              // R7 = &state[0]
 	VLD1	(R7), [V4.B16]          // V4 = S0
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[3], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -835,6 +857,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$16, R0, R7             // R7 = &state[1]
 	VLD1	(R7), [V4.B16]          // V4 = S1
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[4], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -863,6 +886,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$32, R0, R7             // R7 = &state[2]
 	VLD1	(R7), [V4.B16]          // V4 = S2
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[5], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -891,6 +915,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$48, R0, R7             // R7 = &state[3]
 	VLD1	(R7), [V4.B16]          // V4 = S3
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[6], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -919,6 +944,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$64, R0, R7             // R7 = &state[4]
 	VLD1	(R7), [V4.B16]          // V4 = S4
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[7], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -947,6 +973,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$80, R0, R7             // R7 = &state[5]
 	VLD1	(R7), [V4.B16]          // V4 = S5
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[8], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -975,6 +1002,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$96, R0, R7             // R7 = &state[6]
 	VLD1	(R7), [V4.B16]          // V4 = S6
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[9], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -1003,6 +1031,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$112, R0, R7            // R7 = &state[7]
 	VLD1	(R7), [V4.B16]          // V4 = S7
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[10], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -1031,6 +1060,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$128, R0, R7            // R7 = &state[8]
 	VLD1	(R7), [V4.B16]          // V4 = S8
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[11], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -1059,6 +1089,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$144, R0, R7            // R7 = &state[9]
 	VLD1	(R7), [V4.B16]          // V4 = S9
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[12], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -1087,6 +1118,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$160, R0, R7            // R7 = &state[10]
 	VLD1	(R7), [V4.B16]          // V4 = S10
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[13], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -1115,6 +1147,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$176, R0, R7            // R7 = &state[11]
 	VLD1	(R7), [V4.B16]          // V4 = S11
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[14], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16
@@ -1144,6 +1177,7 @@ TEXT ·batchDecryptARM64(SB), NOSPLIT, $0-24
 	ADD	$192, R0, R8            // R8 = &state[12]
 	VLD1	(R8), [V4.B16]          // V4 = S12
 	VLD1.P	16(R1), [V5.B16]        // V5 = ci[15], R1 += 16
+	VEXT	$11, V3.B16, V3.B16, V3.B16
 	VEOR	V3.B16, V5.B16, V6.B16
 	AESE	V1.B16, V0.B16
 	AESMC	V0.B16, V0.B16

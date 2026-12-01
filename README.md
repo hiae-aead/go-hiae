@@ -6,7 +6,7 @@ A pure Go implementation of the HiAE (High-throughput Authenticated Encryption) 
 
 HiAE is a high-throughput authenticated encryption algorithm designed for next-generation wireless systems (6G) and high-speed data transmission applications. This implementation provides:
 
-- **Correctness**: Passes all 10 specification test vectors
+- **Correctness**: Passes all 11 specification test vectors
 - **Security**: Constant-time operations and proper error handling
 - **Performance**: Optimized state management with cycling index approach
 - **Standards Compliance**: Follows RFC 5116 AEAD interface
@@ -112,8 +112,8 @@ go test -bench=.
 ```
 
 The test suite includes:
-- All 10 specification test vectors
-- AESL function validation
+- All 11 specification test vectors
+- AESL and Rotl40 function validation
 - Utility function tests
 - Error condition testing
 - Performance benchmarks
@@ -132,6 +132,7 @@ The implementation passes all test vectors from the specification:
 8. Single byte plaintext
 9. Two blocks plaintext
 10. All zeros plaintext
+11. Partial-block AD and plaintext
 
 ## Security Considerations
 

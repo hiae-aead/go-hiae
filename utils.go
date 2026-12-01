@@ -125,6 +125,17 @@ func split(data []byte, blockSize int) [][]byte {
 	return blocks
 }
 
+// Rotl40 rotates a 128-bit block, interpreted as a little-endian integer, left by 40 bits.
+func Rotl40(block []byte) []byte {
+	if len(block) != BlockLen {
+		panic("Rotl40: block must be exactly 16 bytes")
+	}
+	result := make([]byte, BlockLen)
+	copy(result[:5], block[11:])
+	copy(result[5:], block[:11])
+	return result
+}
+
 // ctEq performs constant-time comparison of two byte slices
 func ctEq(a, b []byte) bool {
 	return subtle.ConstantTimeCompare(a, b) == 1

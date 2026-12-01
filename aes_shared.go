@@ -29,7 +29,7 @@ func updateEncGeneric(h *HiAE, mi []byte, ci []byte) {
 	}
 
 	for i := 0; i < BlockLen; i++ {
-		ci[i] = t[i] ^ h.state[idx9][i]
+		ci[i] = t[i] ^ h.state[idx9][(i+11)%BlockLen]
 	}
 
 	var aeslS13 [BlockLen]byte
@@ -65,7 +65,7 @@ func updateDecGeneric(h *HiAE, ci []byte, mi []byte) {
 
 	var t [BlockLen]byte
 	for i := 0; i < BlockLen; i++ {
-		t[i] = ci[i] ^ h.state[idx9][i]
+		t[i] = ci[i] ^ h.state[idx9][(i+11)%BlockLen]
 	}
 	var s0XorS1 [BlockLen]byte
 	for i := 0; i < BlockLen; i++ {

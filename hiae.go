@@ -209,7 +209,7 @@ func (h *HiAE) decPartial(cn []byte, mn []byte) {
 	copy(cnPadded[:], cn)
 	var ks [BlockLen]byte
 	for i := 0; i < BlockLen; i++ {
-		ks[i] = aeslResult[i] ^ cnPadded[i] ^ h.state[idx9][i]
+		ks[i] = aeslResult[i] ^ cnPadded[i] ^ h.state[idx9][(i+11)%BlockLen]
 	}
 
 	// Step 2: Construct a full 128-bit ciphertext block
